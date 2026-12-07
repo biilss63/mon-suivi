@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
@@ -293,7 +293,7 @@ form.allday .timeonly,form[data-kind=task] .evonly,form[data-kind=event] .tkonly
 <input type="file" id="icsfile" accept=".ics,text/calendar" class="sr" tabindex="-1" aria-hidden="true">
 <script>
 "use strict";
-const APP_VERSION='2026-12-07d';
+const APP_VERSION='2026-12-07e';
 /* ---------- utilitaires ---------- */
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -377,7 +377,7 @@ const TABS=['today','agenda','quran','stats','goals'];
 let tab='today', prevTab='today', viewDate=TODAY(), statsMonth=TODAY().slice(0,7), pendingDel=null, syncState='local', syncRef=null, pushTimer=null;
 try{tab=localStorage.getItem(KEY+'-tab')||'today'}catch(e){}
 if(!TABS.includes(tab)) tab='today';
-let agendaDay=TODAY(), aview='day', persoOpen=false, openHab=null;
+let agendaDay=TODAY(), aview='day', persoOpen=false, openHab=null, memoOpen=false;
 try{aview=localStorage.getItem(KEY+'-aview')||'day'}catch(e){}
 
 /* thème : auto / clair / sombre */
@@ -790,7 +790,7 @@ function viewQuran(){
   h+=sech('Révision du week-end',q.memoSet.length?`<span class="small ${isWE?'':'muted'}" style="${isWE?'color:var(--flame)':''}">${nd} / ${q.memoSet.length}</span>`:'');
   if(!q.memoSet.length) h+=`<div class="group"><div class="r muted">Coche plus bas les sourates que tu connais.</div></div>`;
   else h+=`<div class="group list">${[...q.memoSet].sort((a,b)=>a-b).map(n=>`<label><input type="checkbox" data-chg="rev" data-n="${n}" ${done.includes(n)?'checked':''}><span class="grow t">${n}. ${esc(SURAHS[n-1][0])}</span><span class="small muted">${SURAHS[n-1][1]} v.</span></label>`).join('')}</div>`;
-  h+=`<div style="height:20px"></div><details class="group"><summary class="r"><span class="grow t">Sourates que je connais</span><span class="val">${q.memoSet.length}</span><span class="go">${I('chevR',16)}</span></summary><div class="list">${SURAHS.map((s,i)=>`<label><input type="checkbox" data-chg="memo" data-n="${i+1}" ${q.memoSet.includes(i+1)?'checked':''}><span class="grow t">${i+1}. ${esc(s[0])}</span><span class="small muted">${s[1]} v.</span></label>`).join('')}</div></details>`;
+  h+=`<div style="height:20px"></div><details class="group" id="memolist" ${memoOpen?'open':''}><summary class="r"><span class="grow t">Sourates que je connais</span><span class="val">${q.memoSet.length}</span><span class="go">${I('chevR',16)}</span></summary><div class="list">${SURAHS.map((s,i)=>`<label><input type="checkbox" data-chg="memo" data-n="${i+1}" ${q.memoSet.includes(i+1)?'checked':''}><span class="grow t">${i+1}. ${esc(s[0])}</span><span class="small muted">${s[1]} v.</span></label>`).join('')}</div></details>`;
   return h;
 }
 
@@ -1033,6 +1033,7 @@ document.addEventListener('submit',e=>{
 document.addEventListener('toggle',e=>{
   const id=e.target.id||'';
   if(id==='perso') persoOpen=e.target.open;
+  if(id==='memolist') memoOpen=e.target.open; /* la liste des sourates reste ouverte pendant qu'on coche */
   if(id.startsWith('hed-')){if(e.target.open) openHab=id.slice(4); else if(openHab===id.slice(4)) openHab=null}
 },true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet!==null)closeSheet()});
