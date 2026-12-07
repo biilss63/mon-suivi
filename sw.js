@@ -2,7 +2,7 @@
    La page est d'abord demandée au réseau (pour recevoir les mises à jour),
    et si pas de réseau, on sert la copie gardée sur le téléphone.
    Change VERSION à chaque mise à jour des fichiers. */
-const VERSION = 'mon-suivi-2026-12-05';
+const VERSION = 'mon-suivi-2026-12-07';
 const FILES = [
   './', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'

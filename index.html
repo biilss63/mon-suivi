@@ -169,6 +169,10 @@ details summary{cursor:pointer;min-height:46px;display:flex;align-items:center;j
 details summary::-webkit-details-marker{display:none}
 details summary::after{content:"›";font-size:1.4rem;color:var(--muted);transition:transform .2s}
 details[open] summary::after{transform:rotate(90deg)}
+details.perso{background:transparent;border:1.5px dashed var(--line);border-radius:22px;padding:4px 16px}
+details.perso summary{color:var(--muted);font-size:.92rem}
+details.perso .perso-in{display:flex;flex-direction:column;gap:14px;padding:4px 0 14px}
+details.perso .perso-in .card{margin:0 -8px}
 
 .seg{display:flex;background:var(--surface2);border-radius:14px;padding:4px;gap:4px}
 .seg button{flex:1;border:0;background:transparent;min-height:40px;border-radius:11px;color:var(--muted)}
@@ -229,7 +233,7 @@ function posToSV(pos){ if(pos<=0) return {s:1,v:0}; for(let s=1;s<=114;s++){ if(
 /* ---------- état et migration ---------- */
 const KEY='mon-suivi-v1';            // même clé qu'avant : l'historique est conservé
 const DATA_VERSION=2;
-const ICONS=['✨','🌅','🕌','🏃','💪','📖','📱','🚭','🍬','🎮','💧','🥗','🛏️','🧘','📚','💰','✍️','🚫'];
+const ICONS=['✨','🌿','🛡️','⭐','🔒','🌅','🕌','🏃','💪','📖','📱','🚭','🍬','🎮','💧','🥗','🛏️','🧘','📚','💰','✍️','🚫'];
 const defaultIcon=h=>({fajr:'🌅',sport:'🏃',versets:'📖',ecran:'📱'}[h.id])||{avoid:'🚫',limit:'⏱️',weekly:'💪',count:'🔢'}[h.kind]||'✨';
 const defaults=()=>({v:DATA_VERSION,updatedAt:0,
   habits:[
@@ -373,7 +377,7 @@ function viewToday(){
   const label=new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long'}).format(parseD(d));
   const sc=dayScore(d), p=sc.n?Math.round(100*sc.ok/sc.n):0;
   const msg=!sc.n?'Ajoute une habitude dans Réglages.':sc.ok===sc.n?'Journée parfaite, bravo !':sc.ok>=sc.n/2?'Bien parti, continue !':'Un pas après l’autre.';
-  let best=null; for(const h of S.habits){const n=streak(h); if(n&&(!best||n>best.n)) best={h,n};}
+  let best=null; for(const h of S.habits){if(h.discreet) continue;const n=streak(h); if(n&&(!best||n>best.n)) best={h,n};}
   let h=`<div class="hero">
     <div class="datenav"><button class="navbtn" data-act="prev" aria-label="Jour précédent">‹</button><div class="d">${esc(label)}</div><button class="navbtn" data-act="next" aria-label="Jour suivant" ${isT?'disabled':''}>›</button></div>
     <div class="herostat">${ring(p,`${sc.ok}/${sc.n}`,104,11,true)}
@@ -382,7 +386,9 @@ function viewToday(){
       ${isT?'':`<button class="navbtn" style="width:auto;padding:0 12px;font-size:.85rem;margin-top:8px;min-height:36px" data-act="gotoday">Revenir à aujourd’hui</button>`}</div></div></div>`;
   const le=lastExportDays(), hasData=Object.keys(S.logs).length>3;
   if(hasData&&(le==null||le>=14)) h+=`<div class="banner"><span>💾</span><span>${le==null?'Tu n’as jamais sauvegardé tes données.':`Dernière sauvegarde il y a ${le} jours.`}</span><button class="ghost" data-act="exportfile">Sauver</button></div>`;
+  let perso='';
   for(const hb of S.habits){
+    const before=h.length;
     const v=logv(hb,d), ok=okDay(hb,d), st=streak(hb), ic=esc(hb.icon||defaultIcon(hb));
     const fl=st?` · <span class="flame">🔥 ${streakLabel(hb,st)}</span>`:'';
     if(hb.kind==='count'){
@@ -398,6 +404,9 @@ function viewToday(){
       <label class="f grow">Minutes<input id="lm-${hb.id}" type="number" inputmode="numeric" min="0" max="59" placeholder="0" value="${v?v%60:''}" data-chg="limit" data-id="${hb.id}" style="width:100%"></label></div>
       ${v?bar(Math.min(100,pct),ok?'good':'bad'):''}
       <div class="muted small">Recopie le chiffre de Réglages › Temps d’écran sur ton iPhone (une web app ne peut pas le lire seule).</div>${strip(hb)}</div>`;
+    } else if(hb.kind==='avoid'&&hb.discreet){
+      h+=`<div class="card"><div class="hrow"><span class="ico">${ic}</span><div class="grow"><div class="hname">${esc(hb.name)}</div><div class="sub">${ok?(st?`<span class="flame">🔥 ${st} j</span>`:'Rien à signaler'):'Noté. Touche pour annuler.'}</div></div>
+      <button class="tick ${ok?'good':'bad'}" data-act="toggle" data-id="${hb.id}" aria-label="${esc(hb.name)}">${ok?'✓':'•'}</button></div>${strip(hb)}</div>`;
     } else if(hb.kind==='avoid'){
       h+=`<div class="card"><div class="hrow"><span class="ico">${ic}</span><div class="grow"><div class="hname">${esc(hb.name)}</div><div class="sub">${ok?`Tenu${st?` · <span class="flame">🔥 ${st} j sans rechute</span>`:''}<br>Touche le rond si tu es tombé.`:'Rechute notée. Touche pour annuler.<br>Demain est un nouveau départ.'}</div></div>
       <button class="tick ${ok?'good':'bad'}" data-act="toggle" data-id="${hb.id}" aria-label="${ok?'Noter une rechute':'Annuler la rechute'}">${ok?'✓':'✕'}</button></div>${strip(hb)}</div>`;
@@ -406,6 +415,7 @@ function viewToday(){
       h+=`<div class="card"><div class="hrow"><span class="ico">${ic}</span><div class="grow"><div class="hname">${esc(hb.name)}</div><div class="sub">${sub}${fl}</div></div>
       <button class="tick ${ok?'good':''}" data-act="toggle" data-id="${hb.id}" aria-pressed="${ok}" aria-label="${esc(hb.name)}">✓</button></div>${strip(hb)}</div>`;
     }
+    if(hb.discreet){perso+=h.slice(before);h=h.slice(0,before);}
   }
   const r=S.sleep[d]||{}, dur=sleepDur(d), s7=sleepStats(7);
   h+=`<div class="card"><div class="hrow"><span class="ico">🌙</span><div class="grow"><div class="hname">Sommeil</div><div class="sub">${dur!=null?`${fmtH(dur)} cette nuit`:`Cible ${fmtH(S.sleepTarget)}`}${s7?` · moyenne 7 j ${fmtH(s7.avg)}`:''}</div></div>${dur!=null?`<span class="pill ${dur>=S.sleepTarget?'good':'bad'}">${dur>=S.sleepTarget?'✓':'✕'}</span>`:''}</div>
@@ -413,8 +423,11 @@ function viewToday(){
   <label class="f grow">Réveil à<input id="wake" type="time" value="${r.wake||''}" data-chg="sleep" data-k="wake" style="width:100%"></label></div>
   ${isT?`<div class="row"><button class="ghost grow" data-act="now" data-k="bed">😴 Je me couche</button><button class="ghost grow" data-act="now" data-k="wake">☀️ Je me lève</button></div>`:''}
   <div class="muted small">La nuit compte pour le jour du réveil.</div></div>`;
-  return h;
+  return h+persoBox(perso);
 }
+/* section « Perso » : repliée par défaut, se referme quand on quitte l'appli */
+let persoOpen=false;
+const persoBox=c=>c?`<details class="perso" id="perso" ${persoOpen?'open':''}><summary><span>🔒 Perso</span></summary><div class="perso-in">${c}</div></details>`:'';
 function viewQuran(){
   const q=S.quran, pct=TOTAL?q.pos/TOTAL*100:0, sv=posToSV(q.pos), t=TODAY();
   let h=`<div class="head"><div><h1>Coran</h1><div class="muted">Lecture et mémorisation</div></div></div>
@@ -449,21 +462,24 @@ function viewStats(){
   const mLabel=new Intl.DateTimeFormat('fr-FR',{month:'long',year:'numeric'}).format(parseD(ym+'-01'));
   let h=`<div class="head"><div><h1>Suivi</h1><div class="muted">Tes calendriers et taux de réussite</div></div></div>
   <div class="card" style="padding:10px 12px"><div class="datenav"><button class="navbtn ghost" data-act="mprev" aria-label="Mois précédent">‹</button><div class="d">${esc(mLabel)}</div><button class="navbtn ghost" data-act="mnext" aria-label="Mois suivant" ${ym>=cur?'disabled':''}>›</button></div>${legend}</div>`;
+  let perso='';
   for(const hb of S.habits){
+    const before=h.length;
     const st=streak(hb), unit={daily:'jours',count:'jours',weekly:'séances',avoid:'jours tenus',limit:'jours'}[hb.kind];
     const rs=['week','month','year'].map(p=>rate(hb,p));
-    h+=`<div class="card"><div class="hrow"><span class="ico">${esc(hb.icon||defaultIcon(hb))}</span><div class="grow"><div class="hname">${esc(hb.name)}</div><div class="sub">${{daily:'Chaque jour',weekly:hb.target+' fois par semaine',count:'Minimum '+hb.target+' par jour',avoid:'À éviter',limit:'Maximum '+fmtMin(hb.target)+' par jour'}[hb.kind]}</div></div>
-    <div style="text-align:right"><div class="big num" style="font-size:1.6rem;color:${st?'var(--flame)':'var(--muted)'}">🔥${st}</div><div class="muted small">${hb.kind==='weekly'?'semaines':hb.kind==='avoid'?'j sans rechute':'j de suite'}</div></div></div>
+    h+=`<div class="card"><div class="hrow"><span class="ico">${esc(hb.icon||defaultIcon(hb))}</span><div class="grow"><div class="hname">${esc(hb.name)}</div><div class="sub">${{daily:'Chaque jour',weekly:hb.target+' fois par semaine',count:'Minimum '+hb.target+' par jour',avoid:hb.discreet?'Perso':'À éviter',limit:'Maximum '+fmtMin(hb.target)+' par jour'}[hb.kind]}</div></div>
+    <div style="text-align:right"><div class="big num" style="font-size:1.6rem;color:${st?'var(--flame)':'var(--muted)'}">🔥${st}</div><div class="muted small">${hb.kind==='weekly'?'semaines':hb.kind==='avoid'&&!hb.discreet?'j sans rechute':'j de suite'}</div></div></div>
     <div class="tiles">${['Semaine','Mois','Année'].map((nm,i)=>{const r=rs[i];return tile(nm,r?r.pct:null,r?`${r.done} ${unit}`:'')}).join('')}</div>
     ${monthCal(d=>dayStatus(hb,d),ym)}
     ${hb.kind==='limit'&&rs[1]&&rs[1].logged?`<div class="muted small">Moyenne du mois : ${fmtMin(rs[1].sum/rs[1].logged)} par jour</div>`:''}
     ${hb.kind==='count'&&rs[1]?`<div class="muted small">${rs[1].sum} au total ce mois-ci</div>`:''}</div>`;
+    if(hb.discreet){perso+=h.slice(before);h=h.slice(0,before);}
   }
   const s7=sleepStats(7),s30=sleepStats(30),s365=sleepStats(365);
   h+=`<div class="card"><div class="hrow"><span class="ico">🌙</span><div class="grow"><div class="hname">Sommeil</div><div class="sub">Cible ${fmtH(S.sleepTarget)} par nuit</div></div></div>`;
   if(!s365) h+=`<div class="muted">Note ton heure de coucher et de réveil dans l’onglet Aujourd’hui. Les moyennes apparaîtront ici.</div>`;
   else h+=`<div class="tiles">${[['7 jours',s7],['30 jours',s30],['Année',s365]].map(([nm,s])=>`<div class="tile ${s?(s.avg>=S.sleepTarget?'good':'bad'):''}"><span>${nm}</span><b class="num" style="font-size:1.15rem">${s?fmtH(s.avg):'—'}</b><small>${s?s.hit+'% nuits ok':''}</small></div>`).join('')}</div>${monthCal(sleepStatus,ym)}`;
-  return h+`</div>`;
+  return h+`</div>`+persoBox(perso);
 }
 function viewGoals(){
   let h=`<div class="head"><div><h1>Objectifs</h1><div class="muted">Tes objectifs chiffrés</div></div></div>`;
@@ -495,14 +511,16 @@ function viewSettings(){
   <div class="row"><button class="ghost grow" data-act="export">Copier mes données</button><button class="ghost grow" data-act="import">Importer le texte</button></div></div></details>
   <div class="muted small" id="iomsg"></div></div>`;
   h+=`<div class="card"><h2>Habitudes</h2><div class="list">${S.habits.map(hb=>`<div class="li"><select data-chg="habicon" data-id="${hb.id}" aria-label="Icône de ${esc(hb.name)}" style="width:62px;padding:0 0 0 12px;background-image:none;font-size:1.3rem">${[...new Set([hb.icon||defaultIcon(hb),...ICONS])].map(x=>`<option ${x===(hb.icon||defaultIcon(hb))?'selected':''}>${x}</option>`).join('')}</select>
-    <span class="grow"><b>${esc(hb.name)}</b><br><span class="muted small">${{daily:'chaque jour',weekly:'fois par semaine',count:'minimum par jour',avoid:'à éviter (rechute)',limit:'heures max par jour'}[hb.kind]}</span></span>
+    <span class="grow"><b>${esc(hb.name)}</b><br><span class="muted small">${{daily:'chaque jour',weekly:'fois par semaine',count:'minimum par jour',avoid:'à éviter (rechute)',limit:'heures max par jour'}[hb.kind]}${hb.discreet?' · 🔒 perso':''}</span></span>
+    <button class="ghost" data-act="discreet" data-id="${hb.id}" aria-pressed="${!!hb.discreet}" aria-label="${hb.discreet?'Sortir de la section Perso':'Ranger dans la section Perso'}" style="padding:0 10px;${hb.discreet?'background:var(--soft)':'opacity:.55'}">🔒</button>
     ${(hb.kind==='daily'||hb.kind==='avoid')?'':`<input type="number" min="0.25" step="${hb.kind==='limit'?'0.25':'1'}" value="${hb.kind==='limit'?hb.target/60:hb.target}" data-chg="habtarget" data-id="${hb.id}" aria-label="Objectif de ${esc(hb.name)}" style="width:4.2rem">`}
     <button class="${pendingDel===hb.id?'danger':'ghost'}" data-act="delhab" data-id="${hb.id}" aria-label="Supprimer ${esc(hb.name)}" style="padding:0 12px">${pendingDel===hb.id?'Sûr ?':'✕'}</button></div>`).join('')}</div>
   <form id="habform" style="display:flex;flex-direction:column;gap:10px"><h3>Ajouter une habitude</h3>
   <div class="row"><select id="hi" aria-label="Icône" style="width:62px;padding:0 0 0 12px;background-image:none;font-size:1.3rem">${ICONS.map(x=>`<option>${x}</option>`).join('')}</select><input id="hn" required placeholder="Nom (ex. Lecture, Cigarette…)" class="grow"></div>
   <div class="row"><select id="hk" class="grow"><option value="daily">Chaque jour</option><option value="weekly">X fois par semaine</option><option value="count">Nombre minimum par jour</option><option value="avoid">À éviter (addiction)</option><option value="limit">Limite en heures par jour</option></select><input id="ht" type="number" min="1" value="3" aria-label="Objectif chiffré"></div>
+  <label class="row" style="gap:10px;font-size:.9rem"><input type="checkbox" id="hd" style="width:24px;height:24px;min-height:0"><span>🔒 Discret : rangé dans une section « Perso » repliée</span></label>
   <button class="primary full" type="submit">Ajouter</button>
-  <div class="muted small">Le nombre sert pour « par semaine », « par jour » et « limite » (en heures). « À éviter » : tu notes seulement les jours où tu tombes.</div></form></div>
+  <div class="muted small">Le 🔒 à côté d’une habitude la range dans la section « Perso », repliée en bas des écrans Aujourd’hui et Suivi, qui se referme dès que tu quittes l’appli. Le nombre sert pour « par semaine », « par jour » et « limite » (en heures). « À éviter » : tu notes seulement les jours où tu tombes.</div></form></div>
   <div class="card"><h2>Cibles</h2><div class="row"><label class="f grow">Sommeil (heures)<input id="stg" type="number" step="0.25" value="${S.sleepTarget}" data-chg="sleeptarget" style="width:100%"></label>
   <label class="f grow">Hizb à retenir<input id="mtg" type="number" step="0.5" min="1" value="${S.quran.memoTarget}" data-chg="memotarget" style="width:100%"></label></div>
   <label class="f">Date limite de mémorisation<input id="mdl" type="date" value="${S.quran.memoDeadline}" data-chg="memodead"></label></div>
@@ -554,7 +572,7 @@ function setLog(h,d,val){
 const habit=id=>S.habits.find(h=>h.id===id);
 const setMsg=m=>{const el=document.getElementById('iomsg'); if(el) el.textContent=m; else toast(m)};
 document.addEventListener('click',async e=>{
-  const tb=e.target.closest('[data-tab]'); if(tb){tab=tb.dataset.tab;pendingDel=null;try{localStorage.setItem(KEY+'-tab',tab)}catch(_){}render();window.scrollTo(0,0);return}
+  const tb=e.target.closest('[data-tab]'); if(tb){tab=tb.dataset.tab;pendingDel=null;persoOpen=false;try{localStorage.setItem(KEY+'-tab',tab)}catch(_){}render();window.scrollTo(0,0);return}
   const b=e.target.closest('[data-act]'); if(!b) return; const a=b.dataset.act, id=b.dataset.id;
   if(a==='prev'){viewDate=addDays(viewDate,-1);render()}
   else if(a==='next'){if(viewDate<TODAY()){viewDate=addDays(viewDate,1);render()}}
@@ -570,6 +588,7 @@ document.addEventListener('click',async e=>{
   else if(a==='memo-'){S.quran.memoQ=Math.max(0,S.quran.memoQ-1);commit()}
   else if(a==='theme'){theme=b.dataset.k;try{localStorage.setItem(KEY+'-theme',theme)}catch(_){}applyTheme();render()}
   else if(a==='delgoal'){if(pendingDel===id){S.goals=S.goals.filter(g=>g.id!==id);pendingDel=null;commit()}else{pendingDel=id;render()}}
+  else if(a==='discreet'){const h=habit(id);if(h.discreet) delete h.discreet; else h.discreet=true;commit()}
   else if(a==='delhab'){if(pendingDel===id){S.habits=S.habits.filter(h=>h.id!==id);pendingDel=null;commit()}else{pendingDel=id;render()}}
   else if(a==='exportfile'){const m=await exportFile();if(tab==='settings')render();setMsg(m)}
   else if(a==='importfile'){document.getElementById('importfile').click()}
@@ -599,10 +618,12 @@ document.addEventListener('change',e=>{
 document.addEventListener('submit',e=>{
   e.preventDefault();
   if(e.target.id==='goalform'){const g=id=>document.getElementById(id).value;S.goals.push({id:uid(),name:g('gn').trim(),start:Number(g('gs')),target:Number(g('gt')),current:Number(g('gc')),unit:g('gu').trim()});commit();toast('Objectif ajouté')}
-  else if(e.target.id==='habform'){const g=id=>document.getElementById(id).value,k=g('hk');S.habits.push({id:uid(),name:g('hn').trim(),kind:k,icon:g('hi'),target:(k==='daily'||k==='avoid')?1:k==='limit'?Math.round(Math.max(0.25,Number(g('ht'))||3)*60):Math.max(1,Number(g('ht'))||1),created:TODAY()});commit();toast('Habitude ajoutée')}
+  else if(e.target.id==='habform'){const g=id=>document.getElementById(id).value,k=g('hk');S.habits.push({id:uid(),name:g('hn').trim(),kind:k,icon:g('hi'),...(document.getElementById('hd').checked?{discreet:true}:{}),target:(k==='daily'||k==='avoid')?1:k==='limit'?Math.round(Math.max(0.25,Number(g('ht'))||3)*60):Math.max(1,Number(g('ht'))||1),created:TODAY()});commit();toast('Habitude ajoutée')}
 });
 /* revenir sur l'appli le lendemain : on se recale sur le bon jour */
 let lastDay=TODAY();
+document.addEventListener('toggle',e=>{if(e.target.id==='perso') persoOpen=e.target.open},true);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&persoOpen){persoOpen=false;render()}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&TODAY()!==lastDay){if(viewDate===lastDay) viewDate=TODAY();lastDay=TODAY();render()}});
 
 render();
